@@ -3,7 +3,7 @@
 
   scripts/build-site [--repo DIR] [--out DIR] [--key PUBLIC_KEY.asc]
 
-Writes into OUT: repo/ (the OSTree repository), <name>.flatpakrepo, one <app id>.flatpakref per app, built.json (what the next run compares
+Writes into OUT: repo/ (the OSTree repository), <name>.flatpakrepo, one <app id>.flatpakref per app, built.json (from build-apps: what the next run compares
 against), index.html and .nojekyll. With --key the files carry the public key and the page shows the signed way to add the repository;
 without it they say the repository is NOT signed.
 """
@@ -28,15 +28,15 @@ def main():
         key = repolib.encode_key(args.key) if args.key else ""
     except (repolib.RepoError, OSError) as error:
         sys.exit(f"build-site: {error}")
-    if not (args.repo / "summary").exists():
-        sys.exit(f"build-site: {args.repo} has no summary; run scripts/build-apps first")
+    if not (args.repo / "summary").exists() or not Path("built.json").exists():
+        sys.exit(f"build-site: {args.repo} has no summary or there is no built.json; run scripts/build-apps first")
     shutil.rmtree(args.out, ignore_errors=True)
     args.out.mkdir(parents=True)
     shutil.copytree(args.repo, args.out / "repo", symlinks=True)
     (args.out / f"{repo['name']}.flatpakrepo").write_text(repolib.flatpakrepo(repo, key))
     for app in apps:
         (args.out / f"{app['id']}.flatpakref").write_text(repolib.flatpakref(repo, app, key))
-    (args.out / "built.json").write_text(repolib.built_json(apps))
+    shutil.copy("built.json", args.out / "built.json")
     (args.out / "index.html").write_text(repolib.index_page(repo, apps, bool(key)))
     (args.out / ".nojekyll").write_text("")
     if args.key:

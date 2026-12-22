@@ -40,9 +40,19 @@ def load_apps(root=ROOT):
     return apps
 
 
-def to_build(apps, built):
-    """The apps whose pinned commit differs from what the published repository was built from. `built` maps app id to commit."""
-    return [app for app in apps if built.get(app["id"]) != app["commit"]]
+def entry(built, app_id):
+    """What the published repository holds of an app: {"commit", "key"}. The first format of built.json was a bare commit, from before the
+    repository was signed, so it counts as built without a key."""
+    value = built.get(app_id)
+    if isinstance(value, str):
+        return {"commit": value, "key": ""}
+    return value if isinstance(value, dict) else {}
+
+
+def to_build(apps, built, key=""):
+    """The apps to build: a new one, one whose pinned commit changed, and one built under another signing key (or none) than the one in use,
+    because the signature is on the app's commit and cannot be added by only updating the summary. `built` is the published built.json."""
+    return [app for app in apps if entry(built, app["id"]) != {"commit": app["commit"], "key": key}]
 
 
 def encode_key(public_key_file):
@@ -83,5 +93,6 @@ def index_page(repo, apps, signed):
             f"<p>Applications:</p><ul>{rows}</ul>\n")
 
 
-def built_json(apps):
-    return json.dumps({app["id"]: app["commit"] for app in apps}, indent=2, sort_keys=True) + "\n"
+def built_json(apps, key=""):
+    """What the published repository is built from: each app's commit and the key (fingerprint) its commits are signed with ("" if none)."""
+    return json.dumps({app["id"]: {"commit": app["commit"], "key": key} for app in apps}, indent=2, sort_keys=True) + "\n"

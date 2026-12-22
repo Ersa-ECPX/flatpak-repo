@@ -18,15 +18,39 @@ class Shipped(unittest.TestCase):
         self.assertIn("dev.ersa.Dialer", [app["id"] for app in repolib.load_apps()])
 
 
+def built(commit="a" * 40, key=""):
+    return {"dev.ersa.Dialer": {"commit": commit, "key": key}}
+
+
 class Rebuild(unittest.TestCase):
     def test_an_app_is_built_when_nothing_is_published(self):
         self.assertEqual(repolib.to_build([APP], {}), [APP])
 
     def test_an_app_is_built_when_its_pinned_commit_changed(self):
-        self.assertEqual(repolib.to_build([APP], {"dev.ersa.Dialer": "b" * 40}), [APP])
+        self.assertEqual(repolib.to_build([APP], built("b" * 40)), [APP])
 
     def test_an_app_at_its_pinned_commit_is_left_alone(self):
-        self.assertEqual(repolib.to_build([APP], {"dev.ersa.Dialer": "a" * 40}), [])
+        self.assertEqual(repolib.to_build([APP], built()), [])
+        self.assertEqual(repolib.to_build([APP], built(key="K"), "K"), [])
+
+    def test_an_app_published_unsigned_is_built_again_once_there_is_a_key(self):
+        # the first publication had no key: the summary can be signed later, the app's commit cannot
+        self.assertEqual(repolib.to_build([APP], built(key=""), "K"), [APP])
+
+    def test_an_app_is_built_again_when_the_key_changed_or_is_gone(self):
+        self.assertEqual(repolib.to_build([APP], built(key="K1"), "K2"), [APP])
+        self.assertEqual(repolib.to_build([APP], built(key="K1"), ""), [APP])
+
+    def test_the_first_format_of_built_json_counts_as_unsigned(self):
+        old = {"dev.ersa.Dialer": "a" * 40}
+        self.assertEqual(repolib.to_build([APP], old), [])
+        self.assertEqual(repolib.to_build([APP], old, "K"), [APP])
+
+    def test_what_is_written_is_what_the_next_run_reads_back(self):
+        import json
+        text = repolib.built_json([APP], "K")
+        self.assertEqual(repolib.to_build([APP], json.loads(text), "K"), [])
+        self.assertEqual(repolib.to_build([APP], json.loads(text), ""), [APP])
 
 
 class Files(unittest.TestCase):

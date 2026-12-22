@@ -42,6 +42,7 @@ commit and clients see no update. The cost is that the first run after a lost or
 2. Settings > Pages > Source: **GitHub Actions**.
 3. Sign the repository: `scripts/make-signing-key`, then store the secret key as the repository secret `FLATPAK_GPG_PRIVATE_KEY` (the script prints
    the steps). Without it the site is published **unsigned** and the index page says so; do not add an unsigned remote on a computer you care about.
+   Signatures are per commit: when the key changes, every application is rebuilt and signed again (`built.json` records the key each was built with).
 4. For a custom domain (for example `flatpak.ersa.dev`): set it in Settings > Pages, uncomment `cname` and change `url` in `repo.toml`. Computers
    that added the repository under the old address keep using it, so do this before anyone relies on it.
 

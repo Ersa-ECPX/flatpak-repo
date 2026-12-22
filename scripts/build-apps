@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Build the apps whose pinned commit changed into the OSTree repository ./repo.
 
-  scripts/build-apps [--repo DIR] [--work DIR]
+  scripts/build-apps [--repo DIR] [--work DIR] [--published URL]
 
 The repository is kept between runs by pulling the published one first (the site is the only storage), so an app that did not change keeps its
-commit and clients see no update. Set FLATPAK_GPG_KEYID (and GNUPGHOME if the key is not in the default keyring) to sign.
+commit and clients see no update, except that an app is also built again when the signing key changed (a signature is on the app's commit).
+It writes built.json, which build-site publishes and the next run compares against. Set FLATPAK_GPG_KEYID (and GNUPGHOME if the key is not in the default keyring) to sign.
 Needs flatpak, flatpak-builder and ostree. Where the runtimes come from is FLATPAK_BUILDER_ARGS (default: install them from flathub into the user
 installation; the CI image of the Flathub project has them installed already, and the workflow sets it empty).
 """
@@ -38,6 +39,11 @@ def fetch_published(url, repo):
             print("nothing is published yet: this is the first build")
             return {}
         raise
+    except urllib.error.URLError as error:       # a file:// address that is not there (trying it out locally)
+        if isinstance(error.reason, FileNotFoundError):
+            print("nothing is published yet: this is the first build")
+            return {}
+        raise
     run(["ostree", "remote", "add", "--repo", repo, "--no-gpg-verify", "--if-not-exists", "published", f"{url}/repo"])
     run(["ostree", "pull", "--repo", repo, "--mirror", "published"])
     return built
@@ -58,6 +64,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo", default="repo", type=Path)
     parser.add_argument("--work", default="build", type=Path)
+    parser.add_argument("--published", help="where the last publication is (default: the url in repo.toml); for trying it out")
     args = parser.parse_args()
     try:
         repo = repolib.load_repo()
@@ -68,8 +75,8 @@ def main():
     args.work.mkdir(parents=True, exist_ok=True)
     if not (args.repo / "config").exists():
         run(["ostree", "init", "--repo", args.repo, "--mode=archive-z2"])
-    built = fetch_published(repo["url"], args.repo)
-    todo = repolib.to_build(apps, built)
+    built = fetch_published(args.published or repo["url"], args.repo)
+    todo = repolib.to_build(apps, built, keyid)
     if not todo:
         print("every app is already built from its pinned commit; nothing to do")
     sign = [f"--gpg-sign={keyid}"] if keyid else []
@@ -83,6 +90,7 @@ def main():
             cwd=source)
     update = ["flatpak", "build-update-repo", "--generate-static-deltas", "--prune", "--prune-depth=2", f"--title={repo['title']}", *sign, str(args.repo)]
     run(update)
+    Path("built.json").write_text(repolib.built_json(apps, keyid))
     print("done")
 
 
