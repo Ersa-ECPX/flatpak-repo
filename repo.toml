@@ -2,8 +2,8 @@
 [repo]
 name = "ersa"                                   # the remote name `flatpak remote-add` suggests
 title = "Ersa Compute Platform apps"
-url = "https://ersa-ecpx.github.io/flatpak"     # where the site is published (no trailing slash); change it with the custom domain
-homepage = "https://github.com/Ersa-ECPX/flatpak"
+url = "https://ersa-ecpx.github.io/flatpak-repo"     # where the site is published (no trailing slash); change it with the custom domain
+homepage = "https://github.com/Ersa-ECPX/flatpak-repo"
 branch = "stable"                               # the Flatpak branch every app is published on
 runtime_repo = "https://dl.flathub.org/repo/flathub.flatpakrepo"   # where the apps' runtimes come from
 # cname = "flatpak.ersa.dev"                    # uncomment when the custom domain is set up in Settings > Pages

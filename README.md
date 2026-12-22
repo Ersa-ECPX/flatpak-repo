@@ -9,7 +9,7 @@ app, the workflow and the first publication are untested.
 ## Add it
 
 ```
-flatpak remote-add --if-not-exists ersa https://ersa-ecpx.github.io/flatpak/ersa.flatpakrepo
+flatpak remote-add --if-not-exists ersa https://ersa-ecpx.github.io/flatpak-repo/ersa.flatpakrepo
 flatpak install ersa dev.ersa.Dialer
 ```
 
@@ -37,7 +37,7 @@ commit and clients see no update. The cost is that the first run after a lost or
 
 ## One-time setup
 
-1. Create the GitHub repository `Ersa-ECPX/flatpak` and push this one to it.
+1. The GitHub repository is `Ersa-ECPX/flatpak-repo`; push this one to it.
 2. Settings > Pages > Source: **GitHub Actions**.
 3. Sign the repository: `scripts/make-signing-key`, then store the secret key as the repository secret `FLATPAK_GPG_PRIVATE_KEY` (the script prints
    the steps). Without it the site is published **unsigned** and the index page says so; do not add an unsigned remote on a computer you care about.

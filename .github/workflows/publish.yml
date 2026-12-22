@@ -1,4 +1,4 @@
-# Publishes the Flatpak repository with GitHub Pages: https://ersa-ecpx.github.io/flatpak (the address is repo.toml's `url`).
+# Publishes the Flatpak repository with GitHub Pages: https://ersa-ecpx.github.io/flatpak-repo (the address is repo.toml's `url`).
 #
 # It builds the apps listed in apps/ at the commit each file pins, adds them to the repository published last time (so an unchanged app keeps
 # its commit and clients see no update), signs the result when the secret exists, and deploys it. See README.md.
