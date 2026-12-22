@@ -1,0 +1,7 @@
+# One file per app. The app is built from this exact commit of its repository, with the manifest at the top of that checkout.
+id = "dev.ersa.Dialer"
+name = "Ersa Dialer"
+summary = "Phone dialer for Ersa Compute Platform"
+source = "https://github.com/Ersa-ECPX/Dialer.git"
+commit = "9714891db358262ea51c3557a0271f2008a9b330"
+manifest = "dev.ersa.Dialer.json"

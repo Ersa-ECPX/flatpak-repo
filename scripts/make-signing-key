@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Make the key that signs the Flatpak repository, and say what to do with it. Nothing is uploaded anywhere.
+#
+#   scripts/make-signing-key [OUTPUT_DIR]        default: ./signing-key (it is git-ignored; keep it out of every repository)
+#
+# It writes into OUTPUT_DIR:
+#   ersa-flatpak.asc       the PUBLIC key (the workflow derives the same one from the secret and publishes it)
+#   secret-key.asc         the SECRET key: goes into the repository secret FLATPAK_GPG_PRIVATE_KEY, nowhere else; delete it afterwards
+# and prints the fingerprint. The key has no passphrase, because flatpak signs through gpg-agent and the secret is the protection; so the
+# repository secret is the only copy to guard. Keep a backup of secret-key.asc in a password manager: if the key is lost, every computer
+# that trusts it has to be given a new one.
+set -euo pipefail
+out="${1:-signing-key}"
+command -v gpg >/dev/null || { echo "gpg is required" >&2; exit 1; }
+[[ ! -e "$out" ]] || { echo "$out already exists; choose another folder or remove it" >&2; exit 1; }
+umask 077
+mkdir -p "$out"
+home="$(mktemp -d)"
+trap 'rm -rf "$home"' EXIT
+export GNUPGHOME="$home"
+cat > "$home/params" <<P
+%echo making the signing key
+%no-protection
+Key-Type: RSA
+Key-Length: 4096
+Key-Usage: sign
+Name-Real: Ersa Compute Platform Flatpak repository
+Name-Email: flatpak@ersa.dev
+Expire-Date: 0
+%commit
+P
+gpg --batch --quiet --generate-key "$home/params"
+fpr="$(gpg --batch --with-colons --list-keys | awk -F: '/^fpr/ {print $10; exit}')"
+gpg --batch --armor --export "$fpr" > "$out/ersa-flatpak.asc"
+gpg --batch --armor --export-secret-keys "$fpr" > "$out/secret-key.asc"
+cat <<M
+fingerprint: $fpr
+
+Next:
+  1. In the repository: Settings > Secrets and variables > Actions > New repository secret
+       FLATPAK_GPG_PRIVATE_KEY = the whole content of $out/secret-key.asc
+     (or: gh secret set FLATPAK_GPG_PRIVATE_KEY < $out/secret-key.asc). The workflow derives the public key from it.
+  2. Back up $out/secret-key.asc somewhere safe, then delete the file.
+M

@@ -1,0 +1,77 @@
+# Publishes the Flatpak repository with GitHub Pages: https://ersa-ecpx.github.io/flatpak (the address is repo.toml's `url`).
+#
+# It builds the apps listed in apps/ at the commit each file pins, adds them to the repository published last time (so an unchanged app keeps
+# its commit and clients see no update), signs the result when the secret exists, and deploys it. See README.md.
+#
+# One-time setup (nothing here has run yet): Settings > Pages > Source "GitHub Actions"; secret FLATPAK_GPG_PRIVATE_KEY from
+# scripts/make-signing-key. Without the secret the site is published with an UNSIGNED repository and says so.
+name: Publish the Flatpak repository
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/**", "repo.toml", "scripts/**", ".github/workflows/publish.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-24.04
+    env:
+      HAS_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY != '' && '1' || '0' }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder ostree gnupg git curl
+          # Ubuntu 24.04 refuses unprivileged user namespaces to programs without an AppArmor profile, and flatpak-builder's sandbox needs them.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Load the signing key
+        if: ${{ env.HAS_KEY == '1' }}
+        env:
+          FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s\n' "$FLATPAK_GPG_PRIVATE_KEY" | gpg --batch --quiet --import
+          fpr="$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr/ {print $10; exit}')"
+          gpg --batch --armor --export "$fpr" > "$RUNNER_TEMP/public-key.asc"
+          { echo "GNUPGHOME=$GNUPGHOME"; echo "FLATPAK_GPG_KEYID=$fpr"; } >> "$GITHUB_ENV"
+
+      - name: Build the apps
+        run: python3 scripts/build-apps
+
+      - name: Build the site
+        run: |
+          key=()
+          [ "$HAS_KEY" = 1 ] && key=(--key "$RUNNER_TEMP/public-key.asc")
+          python3 scripts/build-site "${key[@]}"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

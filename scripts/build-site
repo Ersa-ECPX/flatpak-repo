@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Assemble the GitHub Pages site from the built repository.
+
+  scripts/build-site [--repo DIR] [--out DIR] [--key PUBLIC_KEY.asc]
+
+Writes into OUT: repo/ (the OSTree repository), <name>.flatpakrepo, one <app id>.flatpakref per app, built.json (what the next run compares
+against), index.html and .nojekyll. With --key the files carry the public key and the page shows the signed way to add the repository;
+without it they say the repository is NOT signed.
+"""
+import argparse
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import repolib  # noqa: E402
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--repo", default="repo", type=Path)
+    parser.add_argument("--out", default="site", type=Path)
+    parser.add_argument("--key", type=Path, help="the armored public key the repository is signed with")
+    args = parser.parse_args()
+    try:
+        repo = repolib.load_repo()
+        apps = repolib.load_apps()
+        key = repolib.encode_key(args.key) if args.key else ""
+    except (repolib.RepoError, OSError) as error:
+        sys.exit(f"build-site: {error}")
+    if not (args.repo / "summary").exists():
+        sys.exit(f"build-site: {args.repo} has no summary; run scripts/build-apps first")
+    shutil.rmtree(args.out, ignore_errors=True)
+    args.out.mkdir(parents=True)
+    shutil.copytree(args.repo, args.out / "repo", symlinks=True)
+    (args.out / f"{repo['name']}.flatpakrepo").write_text(repolib.flatpakrepo(repo, key))
+    for app in apps:
+        (args.out / f"{app['id']}.flatpakref").write_text(repolib.flatpakref(repo, app, key))
+    (args.out / "built.json").write_text(repolib.built_json(apps))
+    (args.out / "index.html").write_text(repolib.index_page(repo, apps, bool(key)))
+    (args.out / ".nojekyll").write_text("")
+    if args.key:
+        shutil.copy(args.key, args.out / f"{repo['name']}.asc")
+    if repo.get("cname"):
+        (args.out / "CNAME").write_text(repo["cname"] + "\n")
+    print(f"site in {args.out}: {'signed' if key else 'NOT signed'}, {len(apps)} app(s)")
+
+
+if __name__ == "__main__":
+    main()
