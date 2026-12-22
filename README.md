@@ -3,8 +3,9 @@
 The Flatpak repository for Ersa Compute Platform applications, published with GitHub Pages. A Flatpak repository is a static OSTree tree, so Pages
 serves it as it is.
 
-Status: **nothing here has run yet.** The site assembly and the `.flatpakrepo` file were checked on an empty signed repository only; building an
-app, the workflow and the first publication are untested.
+Status: the whole pipeline (`scripts/build-apps`, then `scripts/build-site`) ran once in the Flathub CI image on a developer machine, unsigned: it built
+Dialer from its pinned commit, made the repository with deltas, and `flatpak remote-ls` listed `dev.ersa.Dialer` on `stable`. The GitHub workflow has not run to
+the end yet (Pages is not enabled), and nothing was installed from the published site.
 
 ## Add it
 
@@ -46,9 +47,9 @@ commit and clients see no update. The cost is that the first run after a lost or
 
 ## Not verified
 
-- The workflow has never run. In particular: `flatpak-builder` on the `ubuntu-24.04` runner (the AppArmor user-namespace step and
-  `--disable-rofiles-fuse` are there because that is the usual failure), installing the GNOME 50 runtime with the Ubuntu `flatpak` package, and
-  `ostree pull --mirror` from the published site on the second run.
-- Whether `flatpak install` from the published repository works end to end.
+- The workflow on GitHub: its first run builds in the same image, then needs Pages enabled to deploy. A plain `ubuntu-24.04` runner was tried first and
+  failed: its older `appstreamcli` rejected a good build (`file-read-error`), which is why the build runs in the Flathub image.
+- A signed publication: signing was checked only on an empty repository.
+- `ostree pull --mirror` from the published site on the second run, and whether `flatpak install` from the published address works.
 - Hosting limits: GitHub Pages sites are limited to about 1 GB and soft limits on bandwidth. A few small apps fit; a large app or many updates
   with deltas will not, and the repository then moves to Cloudflare R2 (the files stay the same; only the hosting changes).

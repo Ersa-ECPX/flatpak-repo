@@ -5,11 +5,13 @@
 
 The repository is kept between runs by pulling the published one first (the site is the only storage), so an app that did not change keeps its
 commit and clients see no update. Set FLATPAK_GPG_KEYID (and GNUPGHOME if the key is not in the default keyring) to sign.
-Needs flatpak, flatpak-builder and ostree, and the `flathub` remote in the user installation (the runtimes come from there).
+Needs flatpak, flatpak-builder and ostree. Where the runtimes come from is FLATPAK_BUILDER_ARGS (default: install them from flathub into the user
+installation; the CI image of the Flathub project has them installed already, and the workflow sets it empty).
 """
 import argparse
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -71,10 +73,11 @@ def main():
     if not todo:
         print("every app is already built from its pinned commit; nothing to do")
     sign = [f"--gpg-sign={keyid}"] if keyid else []
+    builder_args = shlex.split(os.environ.get("FLATPAK_BUILDER_ARGS", "--user --install-deps-from=flathub"))
     for app in todo:
         print(f"building {app['id']} at {app['commit'][:7]}", flush=True)
         source = checkout(app, args.work)
-        run(["flatpak-builder", "--user", "--force-clean", "--disable-rofiles-fuse", "--install-deps-from=flathub",
+        run(["flatpak-builder", *builder_args, "--force-clean", "--disable-rofiles-fuse",
              f"--repo={args.repo.resolve()}", f"--default-branch={repo['branch']}",
              f"--subject={app['name']} {app['commit'][:7]}", *sign, str((args.work / (app["id"] + ".build")).resolve()), app["manifest"]],
             cwd=source)
