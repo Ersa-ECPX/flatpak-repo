@@ -1,0 +1,8 @@
+# Ersa Search for other distributions. The Ersa Compute Platform image carries it as a package instead: most of it is GNOME
+# Shell extensions and a host service.
+id = "net.ersa.search"
+name = "Ersa Search"
+summary = "Search, assistant and desktop extras for GNOME"
+source = "https://github.com/Ersa-ECPX/ersa-search.git"
+commit = "6a08df429d46631c17ae525c4b1be61ecb3c41ce"
+manifest = "net.ersa.search.json"

@@ -55,6 +55,12 @@ jobs:
           gpg --batch --armor --export "$fpr" > "$RUNNER_TEMP/public-key.asc"
           { echo "GNUPGHOME=$GNUPGHOME"; echo "FLATPAK_GPG_KEYID=$fpr"; } >> "$GITHUB_ENV"
 
+      # Ersa Search is written in Rust; the image does not carry that SDK extension.
+      - name: Add the Rust SDK extension
+        run: |
+          flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install -y --noninteractive flathub org.freedesktop.Sdk.Extension.rust-stable//25.08
+
       - name: Build the apps
         run: python3 scripts/build-apps
 
